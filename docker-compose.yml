@@ -1,0 +1,160 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: vrp_backend/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ./vrp_backend/.env
+    environment:
+      - TZ=Asia/Kolkata
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
+    ports:
+      - "8000:8000"
+    depends_on:
+      timescaledb:
+        condition: service_started
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./vrp_client
+    restart: unless-stopped
+    environment:
+      - API_URL=http://backend:8000
+      - TZ=Asia/Kolkata
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
+    ports:
+      - "8501:8501"
+    depends_on:
+      - backend
+
+  engine:
+    build:
+      context: .
+      dockerfile: vrp_engine/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ./vrp_engine/.env
+    environment:
+      - TZ=Asia/Kolkata
+    volumes:
+      - ./data:/app/data:ro  # Read-only mount for symbols CSV
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
+    depends_on:
+      backend:
+        condition: service_started
+      timescaledb:
+        condition: service_started
+      redis:
+        condition: service_healthy
+      selenium:
+        condition: service_healthy
+    command: celery -A celery_app worker --loglevel=info --concurrency=1 --pool=solo
+
+  engine-beat:
+    build:
+      context: .
+      dockerfile: vrp_engine/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ./vrp_engine/.env
+    environment:
+      - TZ=Asia/Kolkata
+    volumes:
+      - ./data:/app/data:ro  # Read-only mount for symbols CSV
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+      timescaledb:
+        condition: service_started
+    command: celery -A celery_app beat --loglevel=info
+
+  flower:
+    build:
+      context: .
+      dockerfile: vrp_engine/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ./vrp_engine/.env
+    environment:
+      - TZ=Asia/Kolkata
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
+    ports:
+      - "5555:5555"
+    depends_on:
+      redis:
+        condition: service_healthy
+      engine:
+        condition: service_started
+    command: celery -A celery_app --broker=redis://redis:6379/0 flower --port=5555
+
+  timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=vrp_db
+      - POSTGRES_USER=vrp_user
+      - POSTGRES_PASSWORD=vrp_password
+      - TZ=Asia/Kolkata
+    volumes:
+      - timescaledb-data:/var/lib/postgresql/data
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
+    ports:
+      - "5433:5432"  # Changed to 5433 to avoid conflict with local PostgreSQL
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      - TZ=Asia/Kolkata
+    volumes:
+      - redis-data:/data
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
+    ports:
+      - "6380:6379"  # Changed to 6380 to avoid conflict with local Redis
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  selenium:
+    image: selenium/standalone-chrome:latest
+    restart: unless-stopped
+    environment:
+      - SE_VNC_NO_PASSWORD=1
+      - TZ=Asia/Kolkata
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
+    ports:
+      - "4444:4444"  # Selenium Grid port
+      - "7900:7900"  # VNC viewer (optional, for debugging)
+    shm_size: 2g
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4444/wd/hub/status"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  timescaledb-data:
+  redis-data:
+
+

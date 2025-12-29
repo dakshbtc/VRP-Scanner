@@ -1,0 +1,17 @@
+requests==2.32.3
+psycopg2-binary==2.9.10
+numpy==1.24.3
+pydantic==2.5.0
+redis==5.0.1
+celery==5.3.4
+flower==2.0.1
+python-dotenv>=1.0.0
+pyotp==2.9.0
+python-dateutil>=2.8.0
+pytz>=2023.3
+undetected-chromedriver>=3.5.0
+selenium>=4.0.0
+upstox-python-sdk>=2.3.0
+sqlalchemy==2.0.23
+
+
