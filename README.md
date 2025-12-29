@@ -336,31 +336,7 @@ vrp_scanner/
 - **VRP Difference**: `IV - RV`
 - **RV Percentile**: Current RV's percentile in historical distribution
 
-## 🤝 Contributing
 
-Contributions are welcome! Please follow these guidelines:
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests if applicable
-5. Submit a pull request
-
-## 📄 License
-
-[Add your license here]
-
-## 🙏 Acknowledgments
-
-- Upstox API for market data
-- TimescaleDB for time-series database capabilities
-- Celery for distributed task processing
-
-## 📧 Support
-
-For issues and questions, please open an issue on GitHub.
-
----
 
 **Note**: This system is designed for Indian markets (NSE) and uses IST timezone throughout. Ensure all timestamps and schedules are configured for IST.
 
